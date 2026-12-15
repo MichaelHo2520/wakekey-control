@@ -226,6 +226,8 @@ main { max-width: 1120px; margin: 0 auto; }
 .relay .rt b { display: block; font-size: .95rem; }
 .relay .rt small { display: block; font-size: .78rem; color: var(--muted); overflow-wrap: anywhere; }
 .relay .ib { width: 36px; height: 36px; color: var(--muted); }
+/* PWM fan on the card: a speed slider */
+.fanr input[type=range] { width: 42%; max-width: 180px; flex: none; accent-color: #0ea5e9; }
 .tgl { width: 50px; height: 30px; border-radius: 99px; background: var(--line); position: relative; flex: none; border: none; padding: 0; cursor: pointer;
   box-shadow: inset 0 0 0 1px var(--line); transition: background .2s; }
 .tgl::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); transition: transform .2s; }
@@ -853,7 +855,7 @@ function infoValue(it, ui, view) {
 const INFO_ICON = { "遠端喚醒": "moon", "PIN": "shield", "最近一次": "clock", "Wi-Fi": "wifi", "USB 除錯埠": "usb", "BOOT 按鈕": "button", "狀態燈": "bulb", "夜間模式": "moon",
   "已運作": "clock", "開機原因": "restart", "記憶體": "chip", "斷線次數": "cloudOff" };
 const SECTION_LOOK = { btn: ["button", "t-teal"], remote: ["play", "t-key"], pin: ["lock", "t-moon"], led: ["bulb", "t-sun"],
-  night: ["moon", "t-moon"], relay: ["fan", "t-teal"], usbdbg: ["usb", "t-gray"] };
+  night: ["moon", "t-moon"], relay: ["fan", "t-teal"], fan: ["fan", "t-teal"], usbdbg: ["usb", "t-gray"] };
 
 /* ---------- computer state ---------- */
 function stateOf(id, d, st) {
@@ -978,6 +980,7 @@ function cardFor(id) {
     <div class="acts-main"></div>
     <div class="acts-quick" hidden></div>
     <div class="relay" hidden></div>
+    <div class="relay fanr" hidden></div>
     <div class="result" hidden></div>
     <a class="recent" href="${href}/log" hidden></a>`;
   el.addEventListener("click", (ev) => {
@@ -986,6 +989,15 @@ function cardFor(id) {
     if (b.dataset.a) doAction(id, b.dataset.a, b);
     else if (b.dataset.act) act(id, b.dataset.act, b);
   });
+  /* fan slider: the text follows while dragging, the board gets the value on release */
+  const fanEl = el.querySelector(".fanr");
+  fanEl.addEventListener("pointerdown", () => { fanEl._drag = true; });
+  ["pointerup", "pointercancel"].forEach((t) => fanEl.addEventListener(t, () => setTimeout(() => { fanEl._drag = false; }, 400)));
+  fanEl.addEventListener("input", (ev) => {
+    const f = (liveOf(id).status || {}).fan;
+    if (f) ev.target.parentNode.querySelector("small").textContent = fanText(f, +ev.target.value);
+  });
+  fanEl.addEventListener("change", (ev) => { fanEl._drag = false; setFan(id, +ev.target.value, ev.target); });
   cards.set(id, el);
   return el;
 }
@@ -1061,6 +1073,12 @@ function renderCard(id) {
     const h = relayHtml(d, ry);
     if (ryEl._html !== h) { ryEl.innerHTML = h; ryEl._html = h; ryEl.classList.toggle("on", !!ry.on); }
   }
+  const fan = online && st.fan, fEl = el.querySelector(".fanr");
+  fEl.hidden = !fan;
+  if (fan && !fEl._drag) {
+    const h = fanHtml(fan);
+    if (fEl._html !== h) { fEl.innerHTML = h; fEl._html = h; fEl.classList.toggle("on", fan.duty > 0); }
+  }
   const r = results.get(id), rEl = el.querySelector(".result");
   rEl.hidden = !r;
   rEl.className = "result" + (r && r.cls ? " " + r.cls : "");
@@ -1087,6 +1105,23 @@ function relayHtml(d, r) {
   return `<span class="fi">${ICON.fan}</span><span class="rt"><b>${esc(r.name || "風扇")}</b><small>${esc(relayText(d, r))}</small></span>` +
     `<button class="ib" data-act="relay-timer" aria-label="定時關">${ICON.clock}</button>` +
     `<button class="tgl" role="switch" aria-checked="${!!r.on}" aria-label="${esc(r.name || "風扇")}" data-act="relay"></button>`;
+}
+/* status "fan": {duty, min} in percent; below min (but not 0) the board raises it to min */
+function fanText(f, duty) {
+  if (!duty) return "停";
+  return duty < f.min ? `${f.min}%（最低轉速）` : duty + "%";
+}
+function fanHtml(f) {
+  return `<span class="fi">${ICON.fan}</span><span class="rt"><b>風扇轉速</b><small>${esc(fanText(f, f.duty))}</small></span>` +
+    `<input type="range" min="0" max="100" step="5" value="${+f.duty || 0}" aria-label="風扇轉速">`;
+}
+async function setFan(id, duty, input) {
+  input.disabled = true;
+  const r = await send(id, "fan", { duty });
+  input.disabled = false;
+  if (r.ok) vibrate();
+  else { toast(r.msg, false); const f = (liveOf(id).status || {}).fan; if (f) input.value = f.duty; }
+  renderAll();
 }
 function renderHome() {
   const box = $("devices");
