@@ -1082,7 +1082,7 @@ function renderCard(id) {
     /* keep where the slider was left while it maps to what the board runs (e.g. 5 -> min) */
     const pos = fEl._want !== undefined && fanDuty(fan, fEl._want) === fan.duty ? fEl._want : fan.duty;
     const h = fanHtml(fan, pos);
-    if (fEl._html !== h) { fEl.innerHTML = h; fEl._html = h; fEl.classList.toggle("on", fan.duty > 0); }
+    if (fEl._html !== h) { fEl.innerHTML = h; fEl._html = h; fEl.classList.toggle("on", fan.duty > 0 && !fan.held); }
   }
   const r = results.get(id), rEl = el.querySelector(".result");
   rEl.hidden = !r;
@@ -1112,10 +1112,12 @@ function relayHtml(d, r) {
     `<button class="tgl" role="switch" aria-checked="${!!r.on}" aria-label="${esc(r.name || "風扇")}" data-act="relay"></button>`;
 }
 /* status "fan": {duty, min} in percent. The slider goes 0-100 in 1 % steps; 1..min-1
-   sends min (the fan stalls and whines below it), 0 switches it off. */
+   sends min (the fan stalls and whines below it), 0 switches it off. "held" = it
+   stands still because the computer sleeps ("asleep") or has only just woken ("waking"). */
 function fanDuty(f, v) { return v > 0 && v < (f.min || 0) ? f.min : v; }
 function fanText(f, v) {
   if (!v) return "停";
+  if (f.held && v === f.duty) return f.held === "waking" ? `電腦剛醒，稍後恢復 ${v}%` : `電腦睡著，已停；醒來恢復 ${v}%`;
   return v < (f.min || 0) ? `${v}% → ${f.min}%（最低轉速）` : v + "%";
 }
 function fanHtml(f, pos) {
