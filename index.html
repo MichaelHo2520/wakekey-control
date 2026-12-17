@@ -31,7 +31,7 @@
 /* ======================= tokens ======================= */
 :root {
   --r-xl: 30px; --r-lg: 24px; --r-md: 18px; --r-sm: 13px;
-  --ok: #16a34a; --warn: #d97706; --bad: #e11d48; --sleep: #6d5dfc;
+  --ok: #16a34a; --warn: #d97706; --bad: #e11d48; --sleep: #6d5dfc; --lock: #ea580c;
   font-synthesis: none;
 }
 html[data-theme=aurora]   { --a1: #7b61ff; --a2: #1fb6e8; --a3: #ff6fb5; }
@@ -53,7 +53,7 @@ html[data-scheme=dark] {
   --edge: rgba(255, 255, 255, .13); --hi: rgba(255, 255, 255, .2); --sheen: rgba(255, 255, 255, .08);
   --shadow: rgba(0, 0, 0, .5); --line: rgba(255, 255, 255, .08); --solid: #161822; --blob: .55;
   --field: rgba(0, 0, 0, .25);
-  --ok: #34d399; --warn: #fbbf24; --bad: #fb7185; --sleep: #a5a0ff;
+  --ok: #34d399; --warn: #fbbf24; --bad: #fb7185; --sleep: #a5a0ff; --lock: #fb923c;
 }
 html[data-scheme=dark][data-theme=graphite] { --a1: #8b93a3; --a2: #c2c8d2; --a3: #5b6475; }
 
@@ -162,11 +162,11 @@ main { max-width: 1120px; margin: 0 auto; }
 
 /* status readout, not a control: no box and a flat round icon, so it can't be mistaken for the buttons below */
 .hero { display: flex; align-items: center; gap: 12px; padding: 0 6px 14px; border-bottom: 1px solid var(--line); --sc: var(--muted); }
-.hero.awake { --sc: var(--ok); } .hero.sleep { --sc: var(--sleep); } .hero.warn { --sc: var(--warn); }
+.hero.awake { --sc: var(--ok); } .hero.sleep { --sc: var(--sleep); } .hero.warn { --sc: var(--warn); } .hero.locked { --sc: var(--lock); }
 .hero .orb { width: 40px; height: 40px; border-radius: 50%; color: var(--sc); background: color-mix(in srgb, var(--sc) 16%, transparent); box-shadow: none; }
 .hero .orb svg { width: 22px; height: 22px; }
 .hero-t small { display: block; font-size: .72rem; font-weight: 600; color: var(--faint); letter-spacing: .06em; }
-.hero.awake .hero-t b, .hero.sleep .hero-t b, .hero.warn .hero-t b { color: var(--sc); }
+.hero.awake .hero-t b, .hero.sleep .hero-t b, .hero.warn .hero-t b, .hero.locked .hero-t b { color: var(--sc); }
 .orb { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; color: #fff; flex: none;
   background: linear-gradient(160deg, rgba(255, 255, 255, .35), transparent 50%), var(--og, linear-gradient(135deg, #9aa3b2, #6b7280));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 8px 20px -6px var(--oc, rgba(0, 0, 0, .3)); }
@@ -174,6 +174,7 @@ main { max-width: 1120px; margin: 0 auto; }
 .orb.awake { --og: linear-gradient(135deg, #34d399, #059669); --oc: rgba(5, 150, 105, .55); }
 .orb.sleep { --og: linear-gradient(135deg, #8b7cff, #4f46e5); --oc: rgba(79, 70, 229, .55); }
 .orb.warn  { --og: linear-gradient(135deg, #fbbf24, #ea580c); --oc: rgba(234, 88, 12, .5); }
+.orb.locked { --og: linear-gradient(135deg, #fb923c, #ea580c); --oc: rgba(234, 88, 12, .5); }
 .orb.off   { --og: linear-gradient(135deg, #a1a8b5, #6b7280); --oc: rgba(0, 0, 0, .25); }
 .hero-t { min-width: 0; flex: 1; }
 .hero-t b { display: block; font-size: 1.12rem; letter-spacing: .01em; }
@@ -875,7 +876,7 @@ function stateOf(id, d, st) {
     cls = "sleep"; ic = "sleeping"; t = "電腦睡眠中";
     if (typeof st.slept === "number") s = fmtDur(st.slept + Math.max(0, (Date.now() - d.statusAt) / 1000));
   } else if (st.usb === "awake") {
-    cls = "awake"; ic = st.locked ? "lock" : "awake";   /* locked: only sent while the PC runs the helper */
+    cls = st.locked ? "locked" : "awake"; ic = st.locked ? "lock" : "awake";   /* locked: only sent while the PC runs the helper */
     t = st.busy ? "執行按鍵中…" : st.locked === true ? "電腦已鎖定" : st.locked === false ? "電腦使用中" : "電腦醒著";
   } else { ic = "plug"; t = "沒接到電腦"; s = "USB 未連接或電腦關機"; }
   return { cls, ic, t, s, extra };
