@@ -1731,6 +1731,7 @@ setInterval(renderAll, 30000);
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
+  checkUpdate();
   if (!login || !client) return;
   if (!client.connected || Date.now() - hiddenAt > 15000) connect(login, true, true);
   renderAll();
@@ -1740,6 +1741,30 @@ document.addEventListener("visibilitychange", () => {
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
+
+/* Installed as an app the page can stay open for days: when it comes back to the
+   front (and every 10 min) ask for the date of the published page, and reload if it
+   is newer than this one. HEAD goes past sw.js to the network. Never in the middle
+   of something, and at most one reload per version per 10 min. */
+const UPD = "wakekey.upd";
+function busyNow() {
+  return pending.size > 0 || adding !== null || [...otaRuns.values()].some((r) => r.cls === "run") ||
+    !!document.querySelector(".dirty, .sheet-bg, .st.run, textarea:focus, input:focus:not([type=range]):not([type=checkbox])");
+}
+async function checkUpdate() {
+  if (location.protocol === "file:" || document.hidden) return;
+  try {
+    const res = await fetch(location.pathname, { method: "HEAD", cache: "no-store" });
+    const date = res.ok && res.headers.get("last-modified");
+    if (!date || !(Date.parse(date) > Date.parse(document.lastModified) + 1000) || busyNow()) return;
+    const [seen, at] = (sessionStorage.getItem(UPD) || "|0").split("|");
+    if (seen === date && Date.now() - at < 600000) return;
+    sessionStorage.setItem(UPD, date + "|" + Date.now());
+    location.reload();
+  } catch (e) {}
+}
+setInterval(checkUpdate, 600000);
+checkUpdate();
 
 const saved = loadLogin();
 if (saved && saved.pass) connect(saved, true); else showLogin();

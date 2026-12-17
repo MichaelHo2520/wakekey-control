@@ -39,7 +39,7 @@ async function page(req) {
   const key = /\/(index\.html)?$/.test(path) ? PAGE : path;
   try {
     const res = await Promise.race([
-      fetch(req),
+      fetch(req, { cache: "no-cache" }),   /* GitHub Pages says max-age=600: ask anyway */
       new Promise((_, reject) => setTimeout(() => reject(new Error("slow")), 3000)),
     ]);
     if (res.ok) cache.put(key, res.clone());
