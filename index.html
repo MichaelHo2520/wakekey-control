@@ -875,13 +875,15 @@ function stateOf(id, d, st) {
     cls = "sleep"; ic = "sleeping"; t = "電腦睡眠中";
     if (typeof st.slept === "number") s = fmtDur(st.slept + Math.max(0, (Date.now() - d.statusAt) / 1000));
   } else if (st.usb === "awake") {
-    cls = "awake"; ic = "awake"; t = st.busy ? "執行按鍵中…" : "電腦醒著";
+    cls = "awake"; ic = st.locked ? "lock" : "awake";   /* locked: only sent while the PC runs the helper */
+    t = st.busy ? "執行按鍵中…" : st.locked === true ? "電腦已鎖定" : st.locked === false ? "電腦使用中" : "電腦醒著";
   } else { ic = "plug"; t = "沒接到電腦"; s = "USB 未連接或電腦關機"; }
   return { cls, ic, t, s, extra };
 }
 
 /* ---------- journal timeline ---------- */
 const TL_KINDS = [
+  [/已鎖定電腦|已經解鎖/, "ok"],
   [/失敗|被拒|錯誤|沒有恢復|不允許|未允許|認證|鎖定/, "bad"],
   [/忽略|熱點/, "warn"],
   [/WakeKey 開機/, "boot"],
